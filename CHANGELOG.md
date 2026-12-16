@@ -6,6 +6,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Corregido
+
+- **Historial de gastos fijos**: desactivar un gasto ya no lo borra de los meses pasados; lo que
+  pagaste sigue contando en su mes y solo dejan de generarse pagos nuevos.
+
+### Agregado
+
+- Botón **Terminar** en cada gasto fijo: deja de generar pagos desde hoy y conserva el historial.
+- Al **eliminar** un gasto fijo, el aviso dice cuántos pagos registrados se borrarán y sugiere
+  «Terminar» en su lugar.
+
 ## [0.7.0] - 2026-11-14
 
 ### Agregado

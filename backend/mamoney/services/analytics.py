@@ -578,10 +578,12 @@ def fixed_due_in_month(snap: Snapshot, year: int, month: int) -> list[Row]:
     paid = {(p.expense_id, p.due_date): p for p in snap.payments}
     rows: list[Row] = []
     for e in snap.expenses:
-        if not e.active:
-            continue
         for due in occurrences(e.frequency, e.start_date, e.due_day, start, end, e.end_date):
             payment = paid.get((e.id or -1, due))
+            # Un gasto inactivo ya no genera vencimientos, pero lo que sí se pagó es historia:
+            # sigue contando en su mes para no cambiar el pasado al desactivarlo.
+            if not e.active and payment is None:
+                continue
             amount = payment.amount if payment and payment.amount else e.amount
             if payment is not None:
                 status = "paid"

@@ -330,3 +330,18 @@ def test_annual_income_with_a_year_of_history_is_averaged() -> None:
     ]
     row = an.income_sources_summary(_income_snap([source], entries))[0]
     assert row["actual_monthly_base"] == pytest.approx(2_000)
+
+
+def test_inactive_expense_keeps_paid_history() -> None:
+    """Desactivar un gasto no cambia el pasado: lo pagado sigue contando, lo demás desaparece."""
+    snap = _with_spending()
+    before = an.expense_month(snap, {}, 2026, 6)["fixed"]
+    for e in snap.expenses:
+        if e.name in ("Hipoteca", "Netflix"):
+            e.active = False
+    after = an.expense_month(snap, {}, 2026, 6)["fixed"]
+    names = {r["name"]: r["status"] for r in after["items"]}
+    # Hipoteca se pagó en junio: sigue ahí. Netflix (vencido, sin pagar) ya no se cobra.
+    assert names == {"Hipoteca": "paid", "Luz": "pending"}
+    assert after["paid"] == before["paid"] == 15_000
+    assert after["total"] == before["total"] - 300

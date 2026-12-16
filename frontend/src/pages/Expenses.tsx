@@ -1,7 +1,8 @@
-import { Check, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { CalendarX2, Check, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { api } from "../api/client";
 import {
   useApiMutation,
   useAssets,
@@ -544,6 +545,43 @@ function ExpenseForm({
   const update = useApiMutation("PATCH", `/api/expenses/${current?.id}`);
   const remove = useApiMutation("DELETE", `/api/expenses/${current?.id}`);
   const mutation = current ? update : create;
+  const today = todayIso();
+  // Se puede terminar si sigue generando pagos después de hoy.
+  const canEnd = current !== null && (!current.end_date || current.end_date > today);
+
+  const endExpense = async () => {
+    if (!current) return;
+    const ok = confirm(
+      `¿Terminar "${current.name}" hoy? Deja de generar pagos desde mañana; ` +
+        "lo que ya pagaste se queda en tu historial.",
+    );
+    if (!ok) return;
+    await update.mutateAsync({ end_date: today });
+    onClose();
+  };
+
+  const deleteExpense = async () => {
+    if (!current) return;
+    // -1: no se pudo contar; se avisa igual.
+    const count = await api<unknown[]>(`/api/expenses/${current.id}/payments`).then(
+      (list) => list.length,
+      () => -1,
+    );
+    const message =
+      count === 0
+        ? `¿Eliminar "${current.name}"? No tiene pagos registrados.`
+        : `¿Eliminar "${current.name}" para siempre?\n\n` +
+          (count === 1
+            ? "Se borrará su pago registrado"
+            : count > 1
+              ? `Se borrarán sus ${count} pagos registrados`
+              : "Se borrarán sus pagos") +
+          " y los meses pasados se verán como si nunca lo hubieras pagado.\n\n" +
+          "Si solo ya no lo pagas, usa «Terminar»: conserva el historial.";
+    if (!confirm(message)) return;
+    await remove.mutateAsync(undefined);
+    onClose();
+  };
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -641,30 +679,44 @@ function ExpenseForm({
             ))}
           </select>
         </Field>
-        <label className="flex items-center gap-2 text-sm sm:col-span-2">
-          <input
-            type="checkbox"
-            checked={form.active}
-            onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))}
-          />
-          Activo
+        <label className="text-sm sm:col-span-2">
+          <span className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={form.active}
+              onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))}
+            />
+            Activo
+          </span>
+          <span className="mt-1 block text-xs text-ink-3">
+            Inactivo deja de generar pagos; lo que ya pagaste sigue contando en tu historial.
+          </span>
         </label>
         <div className="sm:col-span-2">
           <ErrorText error={mutation.error ?? remove.error} />
         </div>
         <div className="flex justify-between gap-2 sm:col-span-2">
           {current ? (
-            <button
-              type="button"
-              className="btn btn-danger"
-              onClick={async () => {
-                if (!confirm(`¿Eliminar "${current.name}" y su historial de pagos?`)) return;
-                await remove.mutateAsync(undefined);
-                onClose();
-              }}
-            >
-              <Trash2 size={14} /> Eliminar
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {canEnd && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={endExpense}
+                  title="Deja de generar pagos desde mañana y conserva el historial"
+                >
+                  <CalendarX2 size={14} /> Terminar
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={deleteExpense}
+                title="Solo para errores de captura: borra también sus pagos"
+              >
+                <Trash2 size={14} /> Eliminar
+              </button>
+            </div>
           ) : (
             <span />
           )}
