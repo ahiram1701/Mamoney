@@ -223,6 +223,21 @@ function readHidePaid(): boolean {
   }
 }
 
+const SHOW_FINISHED_KEY = "mamoney.show-finished-expenses";
+
+function readShowFinished(): boolean {
+  try {
+    return localStorage.getItem(SHOW_FINISHED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Terminado: desactivado o con fecha de fin hoy o antes. Ya no genera pagos. */
+function isFinished(e: FixedExpense, today: string): boolean {
+  return !e.active || (e.end_date !== null && e.end_date <= today);
+}
+
 const MONTHLY_FACTOR: Record<string, number> = {
   once: 0,
   weekly: 52 / 12,
@@ -252,7 +267,20 @@ function FixedExpenses({ tabs }: { tabs: ReactNode }) {
     }
   };
   const visible = hidePaid ? upcoming.filter((u) => u.status !== "paid") : upcoming;
-  const list = useListControls("fixed-expenses", expenses, {
+  const [showFinished, setShowFinished] = useState(readShowFinished);
+  const toggleShowFinished = (value: boolean) => {
+    setShowFinished(value);
+    try {
+      localStorage.setItem(SHOW_FINISHED_KEY, value ? "1" : "0");
+    } catch {
+      /* sin almacenamiento: solo no se recuerda */
+    }
+  };
+  const today = todayIso();
+  const finishedCount = expenses.filter((e) => isFinished(e, today)).length;
+  // Los terminados se ocultan: su historial sigue en "Este mes" e "Historial".
+  const shownExpenses = showFinished ? expenses : expenses.filter((e) => !isFinished(e, today));
+  const list = useListControls("fixed-expenses", shownExpenses, {
     sorts: {
       name: { label: "Concepto", get: (e) => e.name },
       category: { label: "Categoría", get: (e) => label(EXPENSE_CATEGORIES, e.category) },
@@ -270,7 +298,7 @@ function FixedExpenses({ tabs }: { tabs: ReactNode }) {
     filter: (e) => e.category,
   });
   const presentCategories = Object.fromEntries(
-    Object.entries(EXPENSE_CATEGORIES).filter(([k]) => expenses.some((e) => e.category === k)),
+    Object.entries(EXPENSE_CATEGORIES).filter(([k]) => shownExpenses.some((e) => e.category === k)),
   );
 
   const overdue = upcoming.filter((u) => u.status === "overdue");
@@ -366,9 +394,28 @@ function FixedExpenses({ tabs }: { tabs: ReactNode }) {
         </Card>
       </div>
 
-      <Card className="mt-4" title="Todos los gastos fijos">
+      <Card
+        className="mt-4"
+        title="Todos los gastos fijos"
+        actions={
+          finishedCount > 0 && (
+            <label className="flex items-center gap-1.5 text-xs text-ink-2">
+              <input
+                type="checkbox"
+                checked={showFinished}
+                onChange={(e) => toggleShowFinished(e.target.checked)}
+              />
+              Mostrar terminados ({finishedCount})
+            </label>
+          )
+        }
+      >
         {expenses.length === 0 ? (
           <EmptyState title="Aún no registras gastos fijos" />
+        ) : shownExpenses.length === 0 ? (
+          <EmptyState title="Todos tus gastos fijos están terminados">
+            Marca «Mostrar terminados» para verlos.
+          </EmptyState>
         ) : (
           <>
             <ListToolbar
@@ -384,9 +431,9 @@ function FixedExpenses({ tabs }: { tabs: ReactNode }) {
                 <li
                   key={e.id}
                   className={
-                    e.active
-                      ? "flex items-center gap-3 py-3 text-sm"
-                      : "flex items-center gap-3 py-3 text-sm opacity-50"
+                    isFinished(e, today)
+                      ? "flex items-center gap-3 py-3 text-sm opacity-50"
+                      : "flex items-center gap-3 py-3 text-sm"
                   }
                 >
                   <div className="min-w-0 flex-1">
@@ -438,7 +485,9 @@ function FixedExpenses({ tabs }: { tabs: ReactNode }) {
                     <tr
                       key={e.id}
                       className={
-                        e.active ? "border-b border-line" : "border-b border-line opacity-50"
+                        isFinished(e, today)
+                          ? "border-b border-line opacity-50"
+                          : "border-b border-line"
                       }
                     >
                       <td className="py-2 font-medium">{e.name}</td>

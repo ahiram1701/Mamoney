@@ -6,6 +6,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Cambiado
+
+- Los **gastos fijos terminados** (con fecha de fin o desactivados) ya no aparecen en "Todos los
+  gastos fijos". La casilla «Mostrar terminados» los vuelve a enseñar; su historial sigue contando
+  en "Este mes" e "Historial".
+
 ## [0.7.1] - 2026-12-16
 
 ### Corregido
